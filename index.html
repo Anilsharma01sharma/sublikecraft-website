@@ -39,7 +39,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.01em}
-h2{font-size:clamp(28px,3.6vw,40px)}p{margin:0}img{display:block;max-width:100%}
+h2{font-size:clamp(28px,3.6vw,40px)}p{margin:0}img{display:block;max-width:100%;height:auto}
 .band{padding:clamp(56px,7vw,96px) max(5vw,16px)}.wrap{max-width:1200px;margin:0 auto}
 .lede{color:var(--mute);font-size:17px;max-width:60ch;margin-top:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:8px;font:600 15px Inter,sans-serif;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .15s,background .15s}
@@ -137,6 +137,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .ind div{border:1px solid var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
 .ind .ic{width:46px;height:46px;border-radius:10px;background:light-dark(#E7EEFB,#1a2a4f);color:var(--blue);display:grid;place-items:center}
 .ind h3{font-size:17px}.ind p{color:var(--mute);font-size:15px}
+@media(max-width:900px){.ind{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.ind{grid-template-columns:1fr}.ind div{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:14px;row-gap:2px;padding:16px;align-items:center}.ind div>span{grid-row:span 2}}
 </style>
 <section class="band" id="industries"><div class="wrap">
 <h2>Industries we supply</h2>
@@ -290,8 +291,8 @@ details p{padding:0 20px 18px;color:var(--mute)}
 .ci{display:grid;gap:16px;margin-top:26px}
 .ci div{display:flex;gap:14px}.ci svg{color:var(--blue);margin-top:2px}
 .ci b{display:block;font-size:15px}.ci p,.ci a{color:var(--mute);font-size:15px}
-.ci a{text-decoration:none}.ci a:hover{color:var(--blue)}
-form{background:var(--navy);color:#fff;border-radius:16px;padding:clamp(22px,3vw,36px);display:grid;gap:14px}
+.ci a{text-decoration:none;display:inline-block;padding:10px 0}.ci a:hover{color:var(--blue)}
+form{position:relative;background:var(--navy);color:#fff;border-radius:16px;padding:clamp(22px,3vw,36px);display:grid;gap:14px}
 form h3{font-size:24px}form p.s{color:#C9D7F0;font-size:15px}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 label{display:grid;gap:6px;font-size:14px;font-weight:600;color:#DCE6F7}
@@ -316,14 +317,15 @@ textarea{min-height:110px;resize:vertical}
 </div>
 <form id="enq" novalidate>
 <h3>Request a quote</h3>
-<p class="s">Fill this in and we'll prepare your enquiry to send by WhatsApp or email.</p>
+<p class="s">Send us your requirement and our team will reply by phone or email.</p>
 <div class="row"><label>Your name<input id="f-name" autocomplete="name"></label><label>Phone<input id="f-phone" type="tel" autocomplete="tel"></label></div>
 <div class="row"><label>Organisation<input id="f-org" autocomplete="organization"></label><label>Product<select id="f-prod"></select></label></div>
-<label>Quantity<input id="f-qty" placeholder="e.g. 200 pieces"></label>
+<div class="row"><label>Email<input id="f-email" type="email" autocomplete="email" placeholder="you@company.com"></label><label>Quantity<input id="f-qty" placeholder="e.g. 200 pieces"></label></div>
+<input type="text" id="f-hp" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 <label>Details<textarea id="f-msg" placeholder="Fabric, colours, sizes, logo, delivery date"></textarea></label>
 <p class="err" id="f-err" role="alert"></p>
-<button class="btn white" type="submit">Prepare my enquiry</button>
-<div class="out" id="out" aria-live="polite"><pre id="out-text"></pre><div class="acts"><a class="btn primary" id="wa" href="#">Send on WhatsApp</a><button class="btn" type="button" id="copy" style="border-color:#1546A8;color:#1546A8;background:#fff">Copy text</button></div></div>
+<button class="btn white" type="submit" id="f-send">Send enquiry</button>
+<div class="out" id="out" aria-live="polite"><p id="out-msg" style="font-weight:600"></p><pre id="out-text"></pre><div class="acts"><a class="btn primary" id="wa" href="#">Send on WhatsApp</a><button class="btn" type="button" id="copy" style="border-color:#1546A8;color:#1546A8;background:#fff">Copy text</button></div></div>
 </form>
 </div></section>
 
@@ -381,14 +383,25 @@ document.getElementById('ind').innerHTML=I.map(([h,p,d])=>`<div><span class="ic"
 const sel=document.getElementById('f-prod');
 sel.innerHTML=[...P.map(p=>p.t),'Training courses','Other'].map(t=>`<option>${esc(t)}</option>`).join('');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prod]');if(!b)return;sel.value=b.dataset.prod;if(b.tagName==='BUTTON'){document.getElementById('contact').scrollIntoView();}setTimeout(()=>document.getElementById('f-name').focus({preventScroll:true}),400)});
-const ids=['name','phone','org','prod','qty','msg'],v=k=>document.getElementById('f-'+k).value.trim();
+const ids=['name','phone','email','org','prod','qty','msg'],v=k=>document.getElementById('f-'+k).value.trim();
 try{const d=JSON.parse(localStorage.getItem('slc-enq2')||'{}');ids.forEach(k=>{if(d[k])document.getElementById('f-'+k).value=d[k]})}catch(e){}
 const f=document.getElementById('enq'),out=document.getElementById('out'),txt=document.getElementById('out-text'),err=document.getElementById('f-err');
 f.addEventListener('input',()=>{try{const d={};ids.forEach(k=>d[k]=v(k));localStorage.setItem('slc-enq2',JSON.stringify(d))}catch(e){}});
-f.addEventListener('submit',e=>{e.preventDefault();
- if(!v('name')||!v('phone')){err.textContent='Please add your name and phone number.';return}err.textContent='';
- const m=`Enquiry for Sublike Craft\nName: ${v('name')}\nPhone: ${v('phone')}${v('org')?'\nOrganisation: '+v('org'):''}\nProduct: ${v('prod')}${v('qty')?'\nQuantity: '+v('qty'):''}${v('msg')?'\nDetails: '+v('msg'):''}`;
+f.addEventListener('submit',async e=>{e.preventDefault();
+ if(!v('name')||!v('phone')){err.textContent='Please add your name and phone number.';return}
+ if(v('email')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))){err.textContent='Please check your email address.';return}
+ err.textContent='';
+ const m=`Enquiry for Sublike Craft\nName: ${v('name')}\nPhone: ${v('phone')}${v('email')?'\nEmail: '+v('email'):''}${v('org')?'\nOrganisation: '+v('org'):''}\nProduct: ${v('prod')}${v('qty')?'\nQuantity: '+v('qty'):''}${v('msg')?'\nDetails: '+v('msg'):''}`;
  txt.textContent=m;document.getElementById('wa').href='https://wa.me/919736621036?text='+encodeURIComponent(m);
+ const btn=document.getElementById('f-send'),om=document.getElementById('out-msg');btn.disabled=true;btn.textContent='Sending…';
+ try{
+  const r=await fetch('https://formsubmit.co/ajax/sublikecraft@gmail.com',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({_subject:'New website enquiry: '+v('prod')+' – '+v('name'),_template:'table',_captcha:'false',_honey:document.getElementById('f-hp').value,...(v('email')?{_replyto:v('email'),email:v('email')}:{}),Name:v('name'),Phone:v('phone'),Organisation:v('org')||'-',Product:v('prod'),Quantity:v('qty')||'-',Details:v('msg')||'-',Page:location.href})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||String(j.success)==='false')throw new Error(j.message||'Send failed');
+  om.textContent='Thank you! Your enquiry has been sent. We will contact you shortly.';om.style.color='#1F7A45';
+  try{localStorage.removeItem('slc-enq2')}catch(_){}
+ }catch(x){om.textContent='Sorry, the form could not be sent. Please send it on WhatsApp or call +91 97366 21036.';om.style.color='#B42318'}
+ btn.disabled=false;btn.textContent='Send enquiry';
  out.classList.add('show');out.scrollIntoView({block:'nearest'});});
 document.getElementById('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(txt.textContent);e.target.textContent='Copied'}catch(_){e.target.textContent='Select the text to copy'}});
 const G=[['workshop-people.jpg','Team and trainees on the production floor','w'],['cleanroom-green.jpg','Full-cover cleanroom suit with boot covers','t'],['trainees.jpg','Women trainees in a cutting session','t'],['hero.jpg','Our team with trainees at the unit',''],['chef.jpg','Chef coat with contrast piping',''],['g-session.jpg','Hands-on session with trainees','w'],['cleanroom-blue.jpg','Anti-static ESD coverall',''],['g-team.jpg','Sublike Craft team and visitors',''],['bags.jpg','Branded backpack, jute bags and pouch',''],['g-iti.jpg','Govt. ITI Solan students visiting the unit',''],['uniforms.jpg','Shirt and school uniform set','w']];
